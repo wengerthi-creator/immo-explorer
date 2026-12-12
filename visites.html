@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Visites">
+<meta name="theme-color" content="#0e7490">
+<title>Visites — Immo Explorer</title>
+<style>
+:root { --sea:#0e7490; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin:0; font-family: -apple-system, system-ui, sans-serif; color:var(--ink); background:#f5f7f9; padding-bottom: calc(env(safe-area-inset-bottom) + 20px); }
+header { background:#0b2530; color:#fff; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px; }
+header h1 { font-size:17px; margin:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+header button { background:rgba(255,255,255,.14); color:#fff; border:0; border-radius:8px; padding:7px 10px; font-size:14px; }
+.banner { padding:9px 14px; font-size:13px; background:#e0f2f5; color:#155e75; }
+.item { background:#fff; margin:10px; border-radius:12px; padding:12px; border:1px solid var(--line); display:flex; gap:10px; align-items:center; }
+.item .g { flex:1; } .muted { color:var(--muted); font-size:13px; }
+nav.tabs { display:flex; overflow:auto; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:50px; z-index:4; }
+nav.tabs button { flex:1; border:0; background:none; padding:11px 8px; font-size:14px; border-bottom:2px solid transparent; white-space:nowrap; }
+nav.tabs button.on { border-color:var(--sea); color:var(--sea); font-weight:600; }
+section { padding:12px 14px; }
+.card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; }
+.pt { background:#fef3c7; color:#92400e; border-radius:99px; padding:3px 9px; font-size:12px; display:inline-block; margin:2px; }
+.cl { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:8px; }
+.cl.ok { border-left:5px solid #16a34a; } .cl.alerte { border-left:5px solid #dc2626; } .cl.na { border-left:5px solid #94a3b8; }
+.seg { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; } .seg button { flex:1; padding:10px 6px; border:1px solid var(--line); border-radius:8px; background:#fff; font-size:14px; }
+.seg button.on { background:var(--sea); color:#fff; border-color:var(--sea); } .seg button.on.alerte { background:#dc2626; border-color:#dc2626; } .seg button.on.na { background:#64748b; border-color:#64748b; }
+textarea, input[type=text] { width:100%; border:1px solid var(--line); border-radius:8px; padding:9px; font:inherit; font-size:16px; margin-top:6px; }
+.how { color:var(--muted); font-size:13px; margin-top:6px; display:none; } .cl.open .how { display:block; }
+.photos { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; } .photos img { width:100%; height:100px; object-fit:cover; border-radius:8px; }
+.big { display:block; text-align:center; padding:14px; background:var(--sea); color:#fff; border-radius:12px; font-size:16px; margin:10px 0; border:0; width:100%; }
+.big.sec { background:#fff; color:var(--sea); border:1px solid var(--line); }
+.stars button { font-size:28px; border:0; background:none; color:#cbd5e1; padding:0 2px; } .stars button.on { color:#f59e0b; }
+h3 { font-size:15px; margin:14px 0 6px; } h4 { font-size:12px; text-transform:uppercase; color:var(--muted); margin:16px 0 6px; letter-spacing:.05em; }
+a.btn { display:inline-block; padding:9px 12px; border:1px solid var(--line); border-radius:8px; text-decoration:none; color:var(--sea); background:#fff; margin:4px 4px 0 0; }
+.hidden { display:none; }
+</style>
+</head>
+<body>
+<header><button id="back" class="hidden">‹</button><h1 id="title">Visites</h1><button id="export">Exporter</button></header>
+<div id="banner" class="banner"></div>
+<main id="app"></main>
+<script>
+// Fiche de visite hors ligne : tout reste sur le téléphone (stockage du navigateur). Aucun envoi réseau.
+const $ = (s, el = document) => el.querySelector(s);
+const app = $('#app');
+const eur = (v) => v == null ? '–' : Math.round(v).toLocaleString('fr-FR') + ' €';
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ETATS = [['ok', 'OK'], ['alerte', 'Alerte'], ['na', 'Sans objet']];
+const AVIS = [[-1, 'Pas pour moi'], [0, 'Bof'], [1, "J'aime"], [2, 'Coup de cœur']];
+const CRIT = [['jardin', 'Jardin'], ['charme', 'Charme'], ['emplacement', 'Emplacement'], ['etat', 'État'], ['prix', 'Rapport qualité-prix']];
+let state = { view: 'list', id: null, tab: 'resume' };
+let mem = { pkg: null, photos: [] };
+
+// --- stockage : IndexedDB si possible, sinon mémoire (on prévient)
+let persist = true;
+const idb = new Promise((res) => { try { const r = indexedDB.open('immo-visites-tel', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } });
+async function kvGet(k) { const db = await idb; if (!db) { persist = false; return mem[k]; } return new Promise((res) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(mem[k]); }); }
+async function kvSet(k, v) { mem[k] = v; const db = await idb; if (!db) { persist = false; return; } return new Promise((res) => { try { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => { persist = false; res(); }; } catch (e) { persist = false; res(); } }); }
+
+function banner(t) {
+  const b = $('#banner');
+  const n = (mem.pkg?.fiches || []).length, ph = mem.photos.length;
+  b.textContent = t || (n ? `${n} fiche(s) chargée(s) · ${ph} photo(s) prise(s)${persist ? ' · saisies gardées sur ce téléphone' : ' · ⚠ garde cet onglet ouvert (stockage indisponible)'}` : 'Charge le fichier des fiches créé dans Immo Explorer (page Visites).');
+}
+
+function fiche(id) { return (mem.pkg?.fiches || []).find((f) => f.id === id); }
+async function save() { await kvSet('pkg', mem.pkg); banner(); }
+function setField(f, path, value) {
+  const keys = path.split('.'); let cur = f.data;
+  keys.slice(0, -1).forEach((k) => (cur = cur[k] = cur[k] || {})); cur[keys.at(-1)] = value;
+  f.field_ts = f.field_ts || {}; f.field_ts[path] = Date.now() / 1000; f.modifie = true;
+  clearTimeout(setField.t); setField.t = setTimeout(save, 400);
+}
+
+async function load(file) {
+  try {
+    const d = JSON.parse(await file.text());
+    if (d.type !== 'immo-visites') throw new Error();
+    if (mem.pkg && mem.pkg.fiches.some((f) => f.modifie) && !confirm('Des saisies non exportées seront remplacées. Continuer ?')) return;
+    mem.pkg = d; mem.photos = []; await kvSet('photos', []); await save(); state = { view: 'list' }; render();
+  } catch (e) { alert("Ce fichier n'est pas un fichier de fiches Immo Explorer."); }
+}
+
+async function exporter() {
+  if (!mem.pkg) return;
+  const out = { type: 'immo-visites-retour', version: 1, date: Date.now() / 1000, fiches: mem.pkg.fiches.map((f) => ({ id: f.id, data: f.data, field_ts: f.field_ts || {}, photos: mem.photos.filter((p) => p.id === f.id).map((p) => ({ data: p.data, caption: p.caption || '', ts: p.ts })) })) };
+  const name = `saisies-visite-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`;
+  const file = new File([JSON.stringify(out)], name, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Saisies de visite' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
+}
+
+function resize(file) {
+  return new Promise((res) => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.8)); }; img.src = URL.createObjectURL(file); });
+}
+
+function render() {
+  $('#back').classList.toggle('hidden', state.view === 'list');
+  banner();
+  if (state.view === 'list') return renderList();
+  renderFiche();
+}
+
+function renderList() {
+  $('#title').textContent = 'Visites' + (mem.pkg ? ' — ' + (mem.pkg.ville || '') : '');
+  app.innerHTML = `<section><label class="big sec">📂 Charger le fichier des fiches<input type="file" accept=".json,application/json" class="hidden" id="f"></label></section>`;
+  $('#f').onchange = (e) => e.target.files[0] && load(e.target.files[0]);
+  for (const f of mem.pkg?.fiches || []) {
+    const b = f.bien, d = f.data || {};
+    const done = (f.checklist_def || []).filter((p) => (d.checklist || {})[p.id]?.etat).length;
+    const el = document.createElement('div'); el.className = 'item';
+    el.innerHTML = `<div class="g"><b>#${b.id} ${esc(b.commune)}</b><div class="muted">${eur(b.price)} · ${b.surface || '?'} m² · terrain ${b.terrain || '?'} m²</div><div class="muted">checklist ${done}/${(f.checklist_def || []).length}${f.modifie ? ' · modifiée' : ''}</div></div><span>›</span>`;
+    el.onclick = () => { state = { view: 'fiche', id: f.id, tab: 'resume' }; render(); scrollTo(0, 0); };
+    app.appendChild(el);
+  }
+  if (mem.pkg) app.insertAdjacentHTML('beforeend', `<section><p class="muted">Après la visite : « Exporter » en haut à droite crée le fichier de tes saisies (et photos). Renvoie-le vers l'ordinateur et charge-le dans Immo Explorer › Visites › Rapporter.</p></section>`);
+}
+
+function renderFiche() {
+  const f = fiche(state.id); if (!f) { state.view = 'list'; return render(); }
+  const d = f.data, b = f.bien;
+  $('#title').textContent = `#${b.id} ${b.commune || ''}`;
+  const tabs = [['resume', 'Résumé'], ['checklist', 'Checklist'], ['questions', 'Questions'], ['photos', 'Photos'], ['avis', 'Mon avis']];
+  app.innerHTML = `<nav class="tabs">${tabs.map(([k, l]) => `<button data-t="${k}" class="${state.tab === k ? 'on' : ''}">${l}</button>`).join('')}</nav><section id="s"></section>`;
+  app.querySelectorAll('nav button').forEach((x) => (x.onclick = () => { state.tab = x.dataset.t; render(); }));
+  const s = $('#s');
+  if (state.tab === 'resume') {
+    const dest = b.lat ? `${b.lat},${b.lon}` : encodeURIComponent((b.adresse || '') + ' ' + (b.commune || ''));
+    s.innerHTML = `<div class="card"><b style="font-size:20px">${eur(b.price)}</b><div class="muted">${b.surface || '?'} m² · terrain ${b.terrain || '?'} m² · ${b.pieces || '?'} p. · ${b.chambres || '?'} ch. · DPE ${b.dpe || '?'} · ${b.annee || 'année ?'}</div>
+      <p><a class="btn" href="https://maps.apple.com/?daddr=${dest}">Itinéraire (Plans)</a><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${dest}">Google Maps</a>${b.url ? `<a class="btn" href="${esc(b.url)}">Annonce</a>` : ''}</p>
+      ${(f.points || []).map((p) => `<span class="pt">${esc(p)}</span>`).join('')}</div>
+      <div class="photos">${(f.photos_annonce || []).map((u) => `<img src="${u}">`).join('')}</div>
+      <h3>Description</h3><div class="card muted" style="white-space:pre-wrap">${esc((b.description || '').slice(0, 3000))}</div>`;
+  }
+  if (state.tab === 'checklist') {
+    let cat = '';
+    for (const p of f.checklist_def || []) {
+      if (p.categorie !== cat) { cat = p.categorie; s.insertAdjacentHTML('beforeend', `<h4>${esc(cat)}</h4>`); }
+      const st = (d.checklist || {})[p.id] || {};
+      const el = document.createElement('div'); el.className = 'cl ' + (st.etat || '');
+      el.innerHTML = `<b>${esc(p.titre)}</b> <span class="muted">ⓘ</span><div class="how">${esc(p.comment)}</div><div class="seg">${ETATS.map(([k, l]) => `<button data-k="${k}" class="${st.etat === k ? 'on ' + k : ''}">${l}</button>`).join('')}</div><textarea rows="2" placeholder="Note…">${esc(st.note || '')}</textarea>`;
+      el.querySelector('b').onclick = () => el.classList.toggle('open');
+      el.querySelectorAll('.seg button').forEach((bt) => (bt.onclick = () => { const v = st.etat === bt.dataset.k ? '' : bt.dataset.k; setField(f, `checklist.${p.id}.etat`, v); st.etat = v; el.className = 'cl ' + v; el.querySelectorAll('.seg button').forEach((x) => (x.className = x.dataset.k === v ? 'on ' + v : '')); }));
+      el.querySelector('textarea').oninput = (e) => setField(f, `checklist.${p.id}.note`, e.target.value);
+      s.appendChild(el);
+    }
+  }
+  if (state.tab === 'questions') {
+    s.innerHTML = '<p class="muted">Astuce : le micro du clavier permet de dicter les réponses.</p>';
+    (f.questions || []).forEach((q, i) => {
+      const el = document.createElement('div'); el.className = 'card';
+      el.innerHTML = `<b>${esc(q)}</b><textarea rows="3" placeholder="Réponse…">${esc((d.reponses || {})[i] || '')}</textarea>`;
+      el.querySelector('textarea').oninput = (e) => setField(f, `reponses.${i}`, e.target.value);
+      s.appendChild(el);
+    });
+  }
+  if (state.tab === 'photos') {
+    s.innerHTML = `<label class="big">📷 Prendre une photo<input type="file" accept="image/*" capture="environment" class="hidden"></label><div class="photos" id="ph"></div>`;
+    s.querySelector('input').onchange = async (e) => { for (const file of e.target.files) mem.photos.push({ id: f.id, data: await resize(file), caption: '', ts: Date.now() / 1000 }); f.modifie = true; await kvSet('photos', mem.photos); await save(); render(); };
+    const ph = $('#ph', s);
+    mem.photos.filter((x) => x.id === f.id).forEach((x) => ph.insertAdjacentHTML('beforeend', `<img src="${x.data}">`));
+  }
+  if (state.tab === 'avis') {
+    const av = d.avis || {};
+    s.innerHTML = `<h3>Coup de cœur ?</h3><div class="seg" id="av">${AVIS.map(([k, l]) => `<button data-k="${k}" class="${av.global === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <h3>Notes</h3>${CRIT.map(([k, l]) => `<div><span style="display:inline-block;width:150px">${l}</span><span class="stars" data-c="${k}">${[1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" class="${((av.criteres || {})[k] || 0) >= n ? 'on' : ''}">★</button>`).join('')}</span></div>`).join('')}
+      <h3>Adresse exacte</h3><input type="text" id="adr" value="${esc(d.adresse || '')}" placeholder="n°, rue, commune">
+      <h3>Notes libres</h3><textarea id="notes" rows="6">${esc(d.notes || '')}</textarea>`;
+    s.querySelectorAll('#av button').forEach((bt) => (bt.onclick = () => { setField(f, 'avis.global', +bt.dataset.k); render(); }));
+    s.querySelectorAll('.stars').forEach((st) => st.querySelectorAll('button').forEach((bt) => (bt.onclick = () => { setField(f, `avis.criteres.${st.dataset.c}`, +bt.dataset.n); render(); })));
+    $('#adr', s).oninput = (e) => setField(f, 'adresse', e.target.value);
+    $('#notes', s).oninput = (e) => setField(f, 'notes', e.target.value);
+  }
+}
+
+$('#back').onclick = () => { state = { view: 'list' }; render(); };
+$('#export').onclick = exporter;
+(async () => { mem.pkg = (await kvGet('pkg')) || null; mem.photos = (await kvGet('photos')) || []; render(); })();
+</script>
+</body>
+</html>

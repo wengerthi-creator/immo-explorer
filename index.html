@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Immo Explorer</title>
+<meta name="description" content="Extension gratuite pour chercher une maison : annonces, carte, marché DVF par commune, fiches de visite et localisation sur vue aérienne. Tout reste dans votre navigateur.">
+<link rel="icon" href="icon128.png">
+<style>
+:root{--sea:#0e7490;--deep:#0b2530;--ink:#0f172a;--muted:#5b6b7b;--sand:#f6efe3}
+*{box-sizing:border-box}body{margin:0;font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#fff}
+a{color:var(--sea)}
+.hero{background:var(--deep);color:#fff;padding:56px 20px 64px}
+.wrap{max-width:1080px;margin:0 auto}
+.hero h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 14px}
+.hero p{max-width:640px;color:#cfe3e8;font-size:19px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.btn{display:inline-block;background:#22a3b8;color:#fff;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:600}
+.btn.sec{background:transparent;border:1px solid #5fb7c7;color:#dff3f7}
+.hero img{width:100%;max-width:1080px;border-radius:14px;margin-top:40px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:block}
+section{padding:48px 20px}
+h2{font-size:30px;line-height:1.1;margin:0 0 18px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.step{background:var(--sand);border-radius:14px;padding:20px}
+.step b{display:block;font-size:19px;margin-bottom:6px}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px}
+.feat div{border-top:3px solid var(--sea);padding-top:12px}
+.muted{color:var(--muted);font-size:15px}
+footer{background:var(--deep);color:#9fc6cf;padding:28px 20px;font-size:14px}footer a{color:#cfe3e8}
+code{background:#eef2f6;padding:1px 6px;border-radius:5px;font-size:15px}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap">
+  <h1>Immo Explorer</h1>
+  <p>Pour chercher une maison sereinement : vos annonces au même endroit, les prix réellement signés commune par commune, des fiches de visite, et la maison retrouvée sur la vue aérienne. Gratuit, sans compte, tout reste dans votre navigateur.</p>
+  <div class="cta">
+    <a class="btn" id="store" href="#" hidden>Ajouter à Chrome</a>
+    <a class="btn" href="Immo-Explorer.zip" download>Télécharger pour Windows ou Mac</a>
+    <a class="btn sec" href="visites.html">Fiche de visite (téléphone)</a>
+  </div>
+  <img src="capture-annonces.png" alt="Liste d'annonces avec prix, surface, terrain et score de correspondance">
+</div></header>
+
+<section><div class="wrap">
+  <h2>Installer en trois minutes</h2>
+  <div class="steps">
+    <div class="step"><b>1. Télécharger et décompresser</b>Le fichier <code>Immo-Explorer.zip</code>, puis « Extraire tout ».</div>
+    <div class="step"><b>2. Lancer l'installateur</b>Windows : double-clic sur <code>Installer sur Windows</code>. Mac : clic droit sur <code>Installer sur Mac</code> › Ouvrir. Le navigateur s'ouvre sur ses extensions et le chemin est déjà copié.</div>
+    <div class="step"><b>3. Trois clics</b>« Mode développeur », « Charger l'extension non empaquetée », coller le chemin. Immo Explorer s'ouvre, et un raccourci est créé.</div>
+  </div>
+  <p class="muted">Il faut Google Chrome, Microsoft Edge ou Brave. Pour mettre à jour : relancer l'installateur de la nouvelle version, puis « Recharger » dans la page des extensions. Vos données sont conservées.</p>
+</div></section>
+
+<section style="background:var(--sand)"><div class="wrap">
+  <h2>Ce qu'il fait</h2>
+  <div class="feat">
+    <div><b>Collecte</b><br>Capture des annonces pendant que vous naviguez, lecture des alertes email ouvertes dans votre messagerie web, doublons et baisses de prix repérés.</div>
+    <div><b>Marché</b><br>Ventes réelles (DVF) commune par commune, prix des maisons sur grand terrain, tendances, prix d'offre suggéré.</div>
+    <div><b>Carte et quartier</b><br>Photo aérienne, cadastre, transports, écoles, commerces, risques naturels, temps de trajet.</div>
+    <div><b>Localiser</b><br>Retrouve la maison d'une annonce à partir du cadastre et de la vue aérienne de l'IGN, avec plusieurs propositions à vérifier.</div>
+    <div><b>Visites</b><br>Checklist de 28 points, questions adaptées au bien, photos et avis, aussi sur le téléphone sans réseau.</div>
+    <div><b>Vos goûts</b><br>L'outil apprend ce que vous aimez et classe les annonces de 0 à 100.</div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">Données publiques : DVF (data.gouv.fr), IGN, Géorisques, OpenStreetMap. <a href="confidentialite.html">Confidentialité</a></div></footer>
+<script>
+{ const STORE = ''; // adresse de la fiche Chrome Web Store, une fois publiée
+  if (STORE) { const a = document.getElementById('store'); a.href = STORE; a.hidden = false; } }
+</script>
+</body></html>
